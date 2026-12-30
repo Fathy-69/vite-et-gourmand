@@ -63,7 +63,7 @@ if ($nbPersonnes !== null) {
 if ($prixMin !== null && $prixMax !== null && $prixMin > $prixMax) {
     http_response_code(400);
     echo json_encode(
-        ['erreur' => 'prix_min ne peut pas être supérieur à prix_max'],
+        ['erreur' => 'Le prix minimum ne peut pas dépasser le prix maximum.'],
         JSON_UNESCAPED_UNICODE
     );
     exit;

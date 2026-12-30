@@ -30,6 +30,7 @@ $menus = db()
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nos menus | Vite &amp; Gourmand</title>
   <link rel="stylesheet" href="/style.css">
+  <script src="/assets/js/menus.js" defer></script>
 </head>
 <body>
 <main>
