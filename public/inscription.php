@@ -1,6 +1,35 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../config/helpers.php';
+
+// Configuration du cookie de session avant session_start()
+$estHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => '/',
+    'httponly' => true,
+    'samesite' => 'Strict',
+    'secure'   => $estHttps,
+]);
+session_start();
+
+// Génération du jeton CSRF s'il n'existe pas encore
+if (empty($_SESSION['csrf_inscription'])) {
+    $_SESSION['csrf_inscription'] = bin2hex(random_bytes(32));
+}
+
+// Vérification CSRF sur les requêtes POST
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $jetonRecu = $_POST['csrf_token'] ?? null;
+    if (
+        !is_string($jetonRecu)
+        || !hash_equals($_SESSION['csrf_inscription'], $jetonRecu)
+    ) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit('Requête refusée (jeton de sécurité invalide ou expiré). Rechargez le formulaire et réessayez.');
+    }
+}
 ?>
 <!doctype html>
 <html lang="fr">
@@ -17,6 +46,8 @@ require __DIR__ . '/../config/helpers.php';
   <p>Tous les champs sont obligatoires.</p>
 
   <form class="formulaire-inscription" method="post" action="/inscription.php">
+    <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_inscription']) ?>">
+
     <div class="champ">
       <label for="nom">Nom</label>
       <input id="nom" name="nom" type="text" required maxlength="100" autocomplete="family-name">
