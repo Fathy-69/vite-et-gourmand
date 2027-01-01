@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../config/database.php';
 require __DIR__ . '/../config/helpers.php';
 require __DIR__ . '/../src/inscription.php';
+require __DIR__ . '/../src/mail.php';
 
 // Configuration du cookie de session avant session_start()
 $estHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
@@ -108,8 +109,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'consentement_rgpd_le' => date('Y-m-d H:i:s'),
             ]);
 
+            $envoye = envoyerEmailBienvenue($valeurs['email'], $valeurs['prenom']);
             $_SESSION['csrf_inscription'] = bin2hex(random_bytes(32));
-            header('Location: /inscription.php?ok=1');
+
+            if ($envoye) {
+                header('Location: /inscription.php?ok=1');
+            } else {
+                header('Location: /inscription.php?ok=1&mail=0');
+            }
             exit;
         } catch (PDOException $ex) {
             if (($ex->errorInfo[1] ?? null) === 1062) {
@@ -144,7 +151,13 @@ $inscriptionReussie = ($_GET['ok'] ?? '') === '1';
 
   <?php if ($inscriptionReussie): ?>
     <div class="confirmation" role="status">
-      <p>Votre compte a bien été créé.</p>
+      <p>
+        <?php if (($_GET['mail'] ?? '') === '0'): ?>
+          Votre compte a bien été créé, mais l’envoi de l’e-mail de bienvenue n’a pas abouti pour le moment.
+        <?php else: ?>
+          Votre compte a bien été créé. Un e-mail de bienvenue vous a été envoyé.
+        <?php endif; ?>
+      </p>
     </div>
   <?php endif; ?>
 
