@@ -123,3 +123,19 @@ button:focus-visible {
   font-weight: 700;
   color: #722F37;
 }
+
+/* Message de confirmation (Mission 3D) */
+.confirmation {
+  border: 3px solid #2d6a4f;
+  border-left-width: 8px;
+  background: #e9f5ee;
+  color: #1b4332;
+  padding: 0.75rem 1.25rem;
+  margin-bottom: 1.25rem;
+  max-width: 32rem;
+  font-weight: 600;
+}
+
+.confirmation p {
+  margin: 0;
+}

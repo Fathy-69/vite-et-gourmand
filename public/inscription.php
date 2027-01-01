@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require __DIR__ . '/../config/database.php';
 require __DIR__ . '/../config/helpers.php';
 require __DIR__ . '/../src/inscription.php';
 
@@ -34,6 +35,7 @@ $champs = [
 $valeurs = array_fill_keys(array_keys($champs), '');
 $consentement = false;
 $erreurs = [];
+$erreurServeur = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 1. Vérification CSRF
@@ -50,7 +52,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 2. Validation des 7 champs texte
     foreach ($champs as $cle => [$libelle, $max]) {
         $brut = $_POST[$cle] ?? '';
-        $valeur = is_string($brut) ? trim($brut) : '';
+        if (!is_string($brut)) {
+            $erreurs[$cle] = "Le champ $libelle a un format invalide.";
+            continue;
+        }
+        $valeur = trim($brut);
         $valeurs[$cle] = $valeur;
 
         if ($valeur === '') {
@@ -83,11 +89,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $erreurs['consentement_rgpd'] = 'Vous devez accepter le traitement de vos données personnelles (RGPD).';
     }
 
-    // 6. Réponse HTTP 422 en cas d'erreurs de validation
-    if ($erreurs) {
+    // 6. Enregistrement en base si aucune erreur, sinon HTTP 422
+    if ($erreurs === []) {
+        $hash = password_hash($motDePasse, PASSWORD_BCRYPT, ['cost' => 12]);
+
+        try {
+            $stmt = db()->prepare(SQL_INSCRIPTION);
+            $stmt->execute([
+                'role_id'              => 1,
+                'email'                => $valeurs['email'],
+                'mot_de_passe'         => $hash,
+                'nom'                  => $valeurs['nom'],
+                'prenom'               => $valeurs['prenom'],
+                'telephone'            => $valeurs['telephone'],
+                'adresse'              => $valeurs['adresse'],
+                'code_postal'          => $valeurs['code_postal'],
+                'ville'                => $valeurs['ville'],
+                'consentement_rgpd_le' => date('Y-m-d H:i:s'),
+            ]);
+
+            $_SESSION['csrf_inscription'] = bin2hex(random_bytes(32));
+            header('Location: /inscription.php?ok=1');
+            exit;
+        } catch (PDOException $ex) {
+            if (($ex->errorInfo[1] ?? null) === 1062) {
+                $erreurs['email'] = 'Un compte existe déjà avec cette adresse.';
+                http_response_code(422);
+            } else {
+                error_log($ex->getMessage());
+                $erreurServeur = 'Une erreur technique est survenue. Veuillez réessayer plus tard.';
+                http_response_code(500);
+            }
+        }
+    } else {
         http_response_code(422);
     }
 }
+
+$inscriptionReussie = ($_GET['ok'] ?? '') === '1';
 ?>
 <!doctype html>
 <html lang="fr">
@@ -103,7 +142,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <h1>Créer un compte</h1>
   <p>Tous les champs sont obligatoires.</p>
 
-  <?php if ($erreurs): ?>
+  <?php if ($inscriptionReussie): ?>
+    <div class="confirmation" role="status">
+      <p>Votre compte a bien été créé.</p>
+    </div>
+  <?php endif; ?>
+
+  <?php if ($erreurServeur !== ''): ?>
+    <div class="erreurs" role="alert">
+      <p><?= e($erreurServeur) ?></p>
+    </div>
+  <?php endif; ?>
+
+  <?php if ($erreurs !== []): ?>
     <div class="erreurs" role="alert">
       <h2>Veuillez corriger les erreurs suivantes :</h2>
       <ul>
@@ -114,8 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
   <?php endif; ?>
 
-  <!-- novalidate temporaire le temps de tester la validation serveur (3C) -->
-  <form class="formulaire-inscription" method="post" action="/inscription.php" novalidate>
+  <form class="formulaire-inscription" method="post" action="/inscription.php">
     <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_inscription']) ?>">
 
     <div class="champ">
