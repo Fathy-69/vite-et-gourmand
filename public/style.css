@@ -5,9 +5,9 @@ h1 { border-bottom: 4px solid #D4A373; padding-bottom: .5rem; }
 article { padding: 1rem 0; border-bottom: 1px solid #D4A373; }
 a { color: #722F37; }
 a:focus-visible,
-.filtres-menus input:focus-visible,
-.filtres-menus select:focus-visible,
-.filtres-menus button:focus-visible {
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
   outline: 3px solid #722F37;
   outline-offset: 3px;
 }
@@ -60,4 +60,82 @@ a:focus-visible,
   border: 1px solid currentColor;
   border-radius: 8px;
   padding: 1rem;
+}
+
+/* Formulaire d'inscription (Mission 3A) */
+.formulaire-inscription .champ {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  max-width: 28rem;
+}
+
+.formulaire-inscription .champ label {
+  font-weight: 600;
+}
+
+.formulaire-inscription .champ input {
+  padding: 0.55rem 0.75rem;
+  font: inherit;
+}
+
+.formulaire-inscription .aide-champ {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+}
+
+.formulaire-inscription .champ-case {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+  max-width: 28rem;
+}
+
+.formulaire-inscription button {
+  padding: 0.55rem 0.75rem;
+  font: inherit;
+}
+
+/* Bloc d'erreurs accessible (Mission 3C) */
+.erreurs {
+  border: 3px solid #722F37;
+  border-left-width: 8px;
+  background: #FAEDCD;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  max-width: 32rem;
+}
+
+.erreurs h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+
+.erreurs ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.erreur-champ {
+  margin: -0.5rem 0 1rem;
+  font-weight: 700;
+  color: #722F37;
+}
+
+/* Message de confirmation (Mission 3D) */
+.confirmation {
+  border: 3px solid #2d6a4f;
+  border-left-width: 8px;
+  background: #e9f5ee;
+  color: #1b4332;
+  padding: 0.75rem 1.25rem;
+  margin-bottom: 1.25rem;
+  max-width: 32rem;
+  font-weight: 600;
+}
+
+.confirmation p {
+  margin: 0;
 }

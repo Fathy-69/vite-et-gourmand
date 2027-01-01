@@ -34,6 +34,9 @@ $menus = db()
 </head>
 <body>
 <main>
+  <nav aria-label="Navigation principale">
+    <p><a href="/inscription.php">Créer un compte</a></p>
+  </nav>
   <h1>Nos menus</h1>
 
   <form id="filtres-menus" class="filtres-menus" method="get" action="/api/menus.php">
