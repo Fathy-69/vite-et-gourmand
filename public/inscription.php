@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
-require __DIR__ . '/../config/database.php';
-require __DIR__ . '/../config/helpers.php';
-require __DIR__ . '/../src/inscription.php';
-require __DIR__ . '/../src/mail.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/helpers.php';
+require_once __DIR__ . '/../src/inscription.php';
+require_once __DIR__ . '/../src/mail.php';
 
 // Configuration du cookie de session avant session_start()
 $estHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
@@ -203,7 +203,7 @@ $inscriptionReussie = ($_GET['ok'] ?? '') === '1';
 
     <div class="champ">
       <label for="adresse">Adresse postale</label>
-      <input id="adresse" name="adresse" type="text" required maxlength="255" autocomplete="street-address" value="<?= e($valeurs['adresse']) ?>">
+      <input id="adresse" name="adresse" type="text" required maxlength="255" autocomplete="address-line1" value="<?= e($valeurs['adresse']) ?>">
     </div>
 
     <div class="champ">
