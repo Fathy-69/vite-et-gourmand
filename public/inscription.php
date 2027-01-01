@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../config/helpers.php';
+require __DIR__ . '/../src/inscription.php';
 
 // Configuration du cookie de session avant session_start()
 $estHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
@@ -18,8 +19,24 @@ if (empty($_SESSION['csrf_inscription'])) {
     $_SESSION['csrf_inscription'] = bin2hex(random_bytes(32));
 }
 
-// Vérification CSRF sur les requêtes POST
+// Champs texte obligatoires : nom technique => [libellé humain, longueur max SQL]
+$champs = [
+    'nom'         => ['Nom', 100],
+    'prenom'      => ['Prénom', 100],
+    'telephone'   => ['GSM / Téléphone', 20],
+    'email'       => ['Adresse e-mail', 180],
+    'adresse'     => ['Adresse postale', 255],
+    'code_postal' => ['Code postal', 10],
+    'ville'       => ['Ville', 100],
+];
+
+// Initialisations avant le POST pour que le premier affichage GET fonctionne
+$valeurs = array_fill_keys(array_keys($champs), '');
+$consentement = false;
+$erreurs = [];
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // 1. Vérification CSRF
     $jetonRecu = $_POST['csrf_token'] ?? null;
     if (
         !is_string($jetonRecu)
@@ -28,6 +45,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         http_response_code(403);
         header('Content-Type: text/plain; charset=utf-8');
         exit('Requête refusée (jeton de sécurité invalide ou expiré). Rechargez le formulaire et réessayez.');
+    }
+
+    // 2. Validation des 7 champs texte
+    foreach ($champs as $cle => [$libelle, $max]) {
+        $brut = $_POST[$cle] ?? '';
+        $valeur = is_string($brut) ? trim($brut) : '';
+        $valeurs[$cle] = $valeur;
+
+        if ($valeur === '') {
+            $erreurs[$cle] = "Le champ $libelle est obligatoire.";
+        } elseif (mb_strlen($valeur, 'UTF-8') > $max) {
+            $erreurs[$cle] = "Le champ $libelle ne doit pas dépasser $max caractères.";
+        }
+    }
+
+    // 3. Normalisation et validation de l'e-mail (seulement s'il n'a pas déjà d'erreur)
+    if ($valeurs['email'] !== '') {
+        $valeurs['email'] = mb_strtolower($valeurs['email'], 'UTF-8');
+    }
+    if (!isset($erreurs['email']) && filter_var($valeurs['email'], FILTER_VALIDATE_EMAIL) === false) {
+        $erreurs['email'] = 'Le champ Adresse e-mail n’est pas une adresse valide.';
+    }
+
+    // 4. Validation du mot de passe (sans trim)
+    $motDePasseBrut = $_POST['mot_de_passe'] ?? '';
+    $motDePasse = is_string($motDePasseBrut) ? $motDePasseBrut : '';
+    if ($motDePasse === '') {
+        $erreurs['mot_de_passe'] = 'Le champ Mot de passe est obligatoire.';
+    } elseif (!motDePasseValide($motDePasse)) {
+        $erreurs['mot_de_passe'] = 'Le champ Mot de passe doit contenir au moins 10 caractères (72 octets maximum), avec 1 majuscule, 1 minuscule, 1 chiffre et 1 caractère spécial.';
+    }
+
+    // 5. Validation du consentement RGPD
+    $consentement = isset($_POST['consentement_rgpd']) && $_POST['consentement_rgpd'] === '1';
+    if (!$consentement) {
+        $erreurs['consentement_rgpd'] = 'Vous devez accepter le traitement de vos données personnelles (RGPD).';
+    }
+
+    // 6. Réponse HTTP 422 en cas d'erreurs de validation
+    if ($erreurs) {
+        http_response_code(422);
     }
 }
 ?>
@@ -45,42 +103,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <h1>Créer un compte</h1>
   <p>Tous les champs sont obligatoires.</p>
 
-  <form class="formulaire-inscription" method="post" action="/inscription.php">
+  <?php if ($erreurs): ?>
+    <div class="erreurs" role="alert">
+      <h2>Veuillez corriger les erreurs suivantes :</h2>
+      <ul>
+        <?php foreach ($erreurs as $message): ?>
+          <li><?= e($message) ?></li>
+        <?php endforeach; ?>
+      </ul>
+    </div>
+  <?php endif; ?>
+
+  <!-- novalidate temporaire le temps de tester la validation serveur (3C) -->
+  <form class="formulaire-inscription" method="post" action="/inscription.php" novalidate>
     <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_inscription']) ?>">
 
     <div class="champ">
       <label for="nom">Nom</label>
-      <input id="nom" name="nom" type="text" required maxlength="100" autocomplete="family-name">
+      <input id="nom" name="nom" type="text" required maxlength="100" autocomplete="family-name" value="<?= e($valeurs['nom']) ?>">
     </div>
 
     <div class="champ">
       <label for="prenom">Prénom</label>
-      <input id="prenom" name="prenom" type="text" required maxlength="100" autocomplete="given-name">
+      <input id="prenom" name="prenom" type="text" required maxlength="100" autocomplete="given-name" value="<?= e($valeurs['prenom']) ?>">
     </div>
 
     <div class="champ">
       <label for="telephone">GSM / Téléphone</label>
-      <input id="telephone" name="telephone" type="tel" required maxlength="20" autocomplete="tel">
+      <input id="telephone" name="telephone" type="tel" required maxlength="20" autocomplete="tel" value="<?= e($valeurs['telephone']) ?>">
     </div>
 
     <div class="champ">
       <label for="email">Adresse e-mail</label>
-      <input id="email" name="email" type="email" required maxlength="180" autocomplete="email">
+      <input id="email" name="email" type="email" required maxlength="180" autocomplete="email" value="<?= e($valeurs['email']) ?>">
     </div>
 
     <div class="champ">
       <label for="adresse">Adresse postale</label>
-      <input id="adresse" name="adresse" type="text" required maxlength="255" autocomplete="street-address">
+      <input id="adresse" name="adresse" type="text" required maxlength="255" autocomplete="street-address" value="<?= e($valeurs['adresse']) ?>">
     </div>
 
     <div class="champ">
       <label for="code_postal">Code postal</label>
-      <input id="code_postal" name="code_postal" type="text" required maxlength="10" autocomplete="postal-code">
+      <input id="code_postal" name="code_postal" type="text" required maxlength="10" autocomplete="postal-code" value="<?= e($valeurs['code_postal']) ?>">
     </div>
 
     <div class="champ">
       <label for="ville">Ville</label>
-      <input id="ville" name="ville" type="text" required maxlength="100" autocomplete="address-level2">
+      <input id="ville" name="ville" type="text" required maxlength="100" autocomplete="address-level2" value="<?= e($valeurs['ville']) ?>">
     </div>
 
     <div class="champ">
@@ -99,11 +169,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 
     <div class="champ-case">
-      <input id="consentement_rgpd" name="consentement_rgpd" type="checkbox" value="1" required>
+      <input
+        id="consentement_rgpd"
+        name="consentement_rgpd"
+        type="checkbox"
+        value="1"
+        required
+        <?= $consentement ? 'checked' : '' ?>
+        <?= isset($erreurs['consentement_rgpd']) ? 'aria-invalid="true" aria-describedby="erreur-rgpd"' : '' ?>
+      >
       <label for="consentement_rgpd">
         J’accepte le traitement de mes données personnelles pour la création et la gestion de mon compte (RGPD).
       </label>
     </div>
+    <?php if (isset($erreurs['consentement_rgpd'])): ?>
+      <p id="erreur-rgpd" class="erreur-champ"><?= e($erreurs['consentement_rgpd']) ?></p>
+    <?php endif; ?>
 
     <button type="submit">Créer mon compte</button>
   </form>

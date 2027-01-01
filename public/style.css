@@ -97,3 +97,29 @@ button:focus-visible {
   padding: 0.55rem 0.75rem;
   font: inherit;
 }
+
+/* Bloc d'erreurs accessible (Mission 3C) */
+.erreurs {
+  border: 3px solid #722F37;
+  border-left-width: 8px;
+  background: #FAEDCD;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  max-width: 32rem;
+}
+
+.erreurs h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+
+.erreurs ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.erreur-champ {
+  margin: -0.5rem 0 1rem;
+  font-weight: 700;
+  color: #722F37;
+}
