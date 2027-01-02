@@ -2,24 +2,12 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/helpers.php';
+require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/inscription.php';
 require_once __DIR__ . '/../src/mail.php';
 
-// Configuration du cookie de session avant session_start()
-$estHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path'     => '/',
-    'httponly' => true,
-    'samesite' => 'Strict',
-    'secure'   => $estHttps,
-]);
-session_start();
-
-// Génération du jeton CSRF s'il n'existe pas encore
-if (empty($_SESSION['csrf_inscription'])) {
-    $_SESSION['csrf_inscription'] = bin2hex(random_bytes(32));
-}
+demarrerSession();
+$csrfInscription = jetonCsrf('csrf_inscription');
 
 // Champs texte obligatoires : nom technique => [libellé humain, longueur max SQL]
 $champs = [
@@ -40,15 +28,7 @@ $erreurServeur = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 1. Vérification CSRF
-    $jetonRecu = $_POST['csrf_token'] ?? null;
-    if (
-        !is_string($jetonRecu)
-        || !hash_equals($_SESSION['csrf_inscription'], $jetonRecu)
-    ) {
-        http_response_code(403);
-        header('Content-Type: text/plain; charset=utf-8');
-        exit('Requête refusée (jeton de sécurité invalide ou expiré). Rechargez le formulaire et réessayez.');
-    }
+    verifierCsrf('csrf_inscription');
 
     // 2. Validation des 7 champs texte
     foreach ($champs as $cle => [$libelle, $max]) {
@@ -110,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
             $envoye = envoyerEmailBienvenue($valeurs['email'], $valeurs['prenom']);
-            $_SESSION['csrf_inscription'] = bin2hex(random_bytes(32));
+            renouvelerCsrf('csrf_inscription');
 
             if ($envoye) {
                 header('Location: /inscription.php?ok=1');
@@ -179,7 +159,7 @@ $inscriptionReussie = ($_GET['ok'] ?? '') === '1';
   <?php endif; ?>
 
   <form class="formulaire-inscription" method="post" action="/inscription.php">
-    <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_inscription']) ?>">
+    <input type="hidden" name="csrf_token" value="<?= e($csrfInscription) ?>">
 
     <div class="champ">
       <label for="nom">Nom</label>
