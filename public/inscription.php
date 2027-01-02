@@ -7,6 +7,7 @@ require_once __DIR__ . '/../src/inscription.php';
 require_once __DIR__ . '/../src/mail.php';
 
 demarrerSession();
+utilisateurConnecte();
 $csrfInscription = jetonCsrf('csrf_inscription');
 
 // Champs texte obligatoires : nom technique => [libellé humain, longueur max SQL]
@@ -124,8 +125,8 @@ $inscriptionReussie = ($_GET['ok'] ?? '') === '1';
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<?php require_once __DIR__ . '/../templates/header.php'; ?>
 <main>
-  <p><a href="/">Retour à l’accueil</a></p>
   <h1>Créer un compte</h1>
   <p>Tous les champs sont obligatoires.</p>
 

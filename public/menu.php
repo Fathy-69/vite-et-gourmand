@@ -2,6 +2,10 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/helpers.php';
+require_once __DIR__ . '/../src/auth.php';
+
+demarrerSession();
+utilisateurConnecte();
 
 // 1. Contrôler l'identifiant reçu dans l'adresse
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
@@ -50,6 +54,7 @@ $titre = $menu['titre'] ?? 'Menu introuvable';
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<?php require_once __DIR__ . '/../templates/header.php'; ?>
 <main>
   <p><a href="/">Retour à tous les menus</a></p>
   <h1><?= e($titre) ?></h1>

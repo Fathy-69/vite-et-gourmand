@@ -138,19 +138,37 @@ function deconnecterUtilisateur(): void
 /**
  * @return array<string, mixed>|null
  */
-function utilisateurConnecte(): ?array
+function utilisateurConnecte(bool $recharger = false): ?array
 {
+    static $cacheCharge = false;
+    static $cacheUtilisateur = null;
+
+    if ($recharger) {
+        $cacheCharge = false;
+        $cacheUtilisateur = null;
+    }
+
+    if ($cacheCharge) {
+        return $cacheUtilisateur;
+    }
+
     demarrerSession();
 
     $userId = $_SESSION['user_id'] ?? null;
     if (!is_int($userId) && !(is_string($userId) && ctype_digit($userId))) {
+        $cacheCharge = true;
+        $cacheUtilisateur = null;
         return null;
     }
 
     $id = (int) $userId;
     if ($id <= 0) {
         $_SESSION = [];
-        session_regenerate_id(true);
+        if (!headers_sent()) {
+            session_regenerate_id(true);
+        }
+        $cacheCharge = true;
+        $cacheUtilisateur = null;
         return null;
     }
 
@@ -160,10 +178,16 @@ function utilisateurConnecte(): ?array
 
     if (!is_array($utilisateur)) {
         $_SESSION = [];
-        session_regenerate_id(true);
+        if (!headers_sent()) {
+            session_regenerate_id(true);
+        }
+        $cacheCharge = true;
+        $cacheUtilisateur = null;
         return null;
     }
 
+    $cacheCharge = true;
+    $cacheUtilisateur = $utilisateur;
     return $utilisateur;
 }
 
@@ -186,4 +210,64 @@ function exigerRole(string ...$roles): array
     }
 
     return $utilisateur;
+}
+
+// Empreinte bcrypt factice (coût 12) pour homogénéiser le temps de réponse si l'e-mail est inconnu
+const HASH_BCRYPT_FACTICE = '$2y$12$fUpXqEy9ewgQgNyuu.0KnuTW5/SmXeb332Yx3u57yiKTLVlQ2zlqO';
+
+function adresseClientIp(): string
+{
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
+}
+
+function tropDeTentativesConnexion(string $email, string $ip, int $maxEchecs = 5, int $fenetreSecondes = 900): bool
+{
+    $seuil = date('Y-m-d H:i:s', time() - $fenetreSecondes);
+
+    // 5 échecs sur cet e-mail ou 20 échecs depuis la même IP sur la fenêtre de 15 min
+    $sql = <<<'SQL'
+SELECT
+    SUM(email = :email) AS echecs_email,
+    SUM(ip_adresse = :ip) AS echecs_ip
+FROM tentative_connexion
+WHERE reussie = 0
+  AND tente_le >= :seuil
+  AND (email = :email_filtre OR ip_adresse = :ip_filtre)
+SQL;
+
+    $stmt = db()->prepare($sql);
+    $stmt->execute([
+        'email'        => $email,
+        'ip'           => $ip,
+        'seuil'        => $seuil,
+        'email_filtre' => $email,
+        'ip_filtre'    => $ip,
+    ]);
+    $ligne = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    return (int) ($ligne['echecs_email'] ?? 0) >= $maxEchecs
+        || (int) ($ligne['echecs_ip'] ?? 0) >= ($maxEchecs * 4);
+}
+
+function enregistrerTentativeConnexion(string $email, string $ip, bool $reussie): void
+{
+    $sql = <<<'SQL'
+INSERT INTO tentative_connexion (email, ip_adresse, reussie, tente_le)
+VALUES (:email, :ip, :reussie, :tente_le)
+SQL;
+
+    $stmt = db()->prepare($sql);
+    $stmt->execute([
+        'email'    => $email,
+        'ip'       => $ip,
+        'reussie'  => $reussie ? 1 : 0,
+        'tente_le' => date('Y-m-d H:i:s'),
+    ]);
+}
+
+function reinitialiserEchecsConnexion(string $email): void
+{
+    $stmt = db()->prepare('DELETE FROM tentative_connexion WHERE email = :email AND reussie = 0');
+    $stmt->execute(['email' => $email]);
 }

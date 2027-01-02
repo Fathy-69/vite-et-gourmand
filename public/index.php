@@ -2,6 +2,10 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/helpers.php';
+require_once __DIR__ . '/../src/auth.php';
+
+demarrerSession();
+utilisateurConnecte();
 
 $themes = db()
     ->query('SELECT id, libelle FROM theme ORDER BY libelle ASC')
@@ -33,10 +37,8 @@ $menus = db()
   <script src="/assets/js/menus.js" defer></script>
 </head>
 <body>
+<?php require_once __DIR__ . '/../templates/header.php'; ?>
 <main>
-  <nav aria-label="Navigation principale">
-    <p><a href="/inscription.php">Créer un compte</a></p>
-  </nav>
   <h1>Nos menus</h1>
 
   <form id="filtres-menus" class="filtres-menus" method="get" action="/api/menus.php">

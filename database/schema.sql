@@ -152,3 +152,13 @@ CREATE TABLE horaire (
   heure_ouverture TIME,  -- NULL = fermé
   heure_fermeture TIME
 );
+
+CREATE TABLE IF NOT EXISTS tentative_connexion (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(180) NOT NULL,
+  ip_adresse VARCHAR(45) NOT NULL,
+  reussie TINYINT(1) NOT NULL DEFAULT 0,
+  tente_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_tentative_email_date (email, tente_le),
+  INDEX idx_tentative_ip_date (ip_adresse, tente_le)
+);
