@@ -7,7 +7,10 @@ require_once __DIR__ . '/../src/inscription.php';
 require_once __DIR__ . '/../src/mail.php';
 
 demarrerSession();
-utilisateurConnecte();
+if (utilisateurConnecte() !== null) {
+    header('Location: /', true, 303);
+    exit;
+}
 $csrfInscription = jetonCsrf('csrf_inscription');
 
 // Champs texte obligatoires : nom technique => [libellé humain, longueur max SQL]

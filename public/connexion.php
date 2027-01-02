@@ -25,8 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $email = is_string($emailBrut) ? mb_strtolower(trim($emailBrut), 'UTF-8') : '';
 
-    if ($email === '' || !is_string($mdp) || $mdp === '') {
-        $erreur = 'Veuillez saisir votre adresse e-mail et votre mot de passe.';
+    if ($email === '' || mb_strlen($email, 'UTF-8') > 180 || !is_string($mdp) || $mdp === '') {
+        $erreur = 'Veuillez saisir une adresse e-mail et un mot de passe valides.';
         $statutHttp = 422;
     } elseif (tropDeTentativesConnexion($email, $ip)) {
         $erreur = 'Trop de tentatives infructueuses. Réessayez dans 15 minutes.';
